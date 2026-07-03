@@ -49,20 +49,41 @@ pub struct DeleteTagForm {
     pub digest: String,
 }
 
+
+
+pub const SERVICE_PREFIX: &str = "registry-ui";
+
+pub enum PageOrRedirect<T> {
+    Page(T),
+    Redirect(rocket::response::Redirect),
+}
+
+impl<'r, T: Responder<'r, 'static>> Responder<'r, 'static> for PageOrRedirect<T> {
+    fn respond_to(self, req: &'r Request<'_>) -> response::Result<'static> {
+        match self {
+            PageOrRedirect::Page(t) => t.respond_to(req),
+            PageOrRedirect::Redirect(r) => r.respond_to(req),
+        }
+    }
+}
+
 /// Mounted as a fixed path (not under the <repo_path..> wildcard) so it
 /// can't collide with repo_page — GET and POST are distinct route tables
 /// in Rocket regardless of path overlap, but keeping this as its own
 /// static segment avoids any ambiguity with repo names that could
 /// theoretically be "delete".
 #[post("/delete", data = "<form>")]
-pub async fn delete_tag(form: Form<DeleteTagForm>, token: RegistryToken) -> Redirect {
-    let mut client = RegistryClient::new(token.0);
+pub async fn delete_tag(form: Form<DeleteTagForm>, token: RegistryToken, cookies: &rocket::http::CookieJar<'_>) -> PageOrRedirect<Redirect> {
+    if let Err(redirect) = crate::auth::require_auth(cookies, &format!("/{}/{}", SERVICE_PREFIX, form.repo)) {
+        return PageOrRedirect::Redirect(redirect);
+    }
 
+    let mut client = RegistryClient::new(token.0);
     if let Err(e) = client.delete_image(&form.repo, &form.digest).await {
         eprintln!("delete_image failed for '{}' @ '{}': {:#}", form.repo, form.digest, e);
     }
 
-    Redirect::to(format!("/registry-ui/{}", form.repo))
+    PageOrRedirect::Page(Redirect::to(format!("/{}/{}", SERVICE_PREFIX, form.repo)))
 }
 
 #[derive(Template)]
@@ -82,14 +103,18 @@ impl<'r> Responder<'r, 'static> for ReposIndexTemplate {
 }
 
 #[get("/")]
-pub async fn repos_index(token: RegistryToken) -> ReposIndexTemplate {
-    let mut client = RegistryClient::new(token.0);
+pub async fn repos_index(token: RegistryToken, cookies: &rocket::http::CookieJar<'_>) -> PageOrRedirect<ReposIndexTemplate> {
 
+    if let Err(redirect) = crate::auth::require_auth(cookies, &format!("/{}/", SERVICE_PREFIX)) {
+        return PageOrRedirect::Redirect(redirect);
+    }
+
+    let mut client = RegistryClient::new(token.0);
     let catalog = match client.get_images(300).await {
         Ok(c) => c,
         Err(e) => {
             eprintln!("get_images failed: {:#}", e);
-            return ReposIndexTemplate { repos: vec![] };
+            return PageOrRedirect::Page(ReposIndexTemplate { repos: vec![] });
         }
     };
 
@@ -109,7 +134,7 @@ pub async fn repos_index(token: RegistryToken) -> ReposIndexTemplate {
         repos.push(RepoListItem { name, tags });
     }
 
-    ReposIndexTemplate { repos }
+    PageOrRedirect::Page(ReposIndexTemplate { repos })
 }
 
 #[derive(Template)]
@@ -141,17 +166,18 @@ fn format_size(bytes: u64) -> String {
 /// used, which falls back to the access_token cookie — same trust boundary
 /// as before, just resolved server-side now instead of via client fetch().
 #[get("/<repo_path..>", rank = 10)]
-pub async fn repo_page(repo_path: PathBuf, token: RegistryToken) -> RepoTemplate {
+pub async fn repo_page(repo_path: PathBuf, token: RegistryToken, cookies: &rocket::http::CookieJar<'_>) -> PageOrRedirect<RepoTemplate> {
     let repo = repo_path.to_string_lossy().replace('\\', "/");
-    if repo.is_empty() {
-        return RepoTemplate { repo_name: None, tags: vec![] };
+
+    if let Err(redirect) = crate::auth::require_auth(cookies, &format!("/{}/{}", SERVICE_PREFIX, repo)) {
+        return PageOrRedirect::Redirect(redirect);
     }
 
     let mut client = RegistryClient::new(token.0);
 
     let tags_data = match client.get_image_tags(&repo, 300).await {
         Ok(t) => t,
-        Err(_) => return RepoTemplate { repo_name: Some(repo), tags: vec![] },
+        Err(_) => return PageOrRedirect::Page(RepoTemplate { repo_name: Some(repo), tags: vec![] }),
     };
 
     let mut tag_names = tags_data.tags.clone().unwrap_or_default();
@@ -220,7 +246,7 @@ pub async fn repo_page(repo_path: PathBuf, token: RegistryToken) -> RepoTemplate
         }
     }
 
-    RepoTemplate { repo_name: Some(repo), tags: views }
+    PageOrRedirect::Page(RepoTemplate { repo_name: Some(repo), tags: views })
 }
 
 #[openapi()]

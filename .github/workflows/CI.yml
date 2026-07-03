@@ -32,14 +32,14 @@ jobs:
         run: ginger-connector update-pipeline stage failed
 
       - name: Build Docker image
-        run: docker build --build-arg GINGER_TOKEN=${{ secrets.GINGER_TOKEN }} -t ${{ secrets.DOCKER_HUB_USERNAME }}/${{ secrets.SERVICE_IMAGE_PREFIX }}-api-stage:latest .
+        run: docker build --build-arg GINGER_TOKEN=${{ secrets.GINGER_TOKEN }} -t ${{ secrets.DOCKER_HUB_USERNAME }}/${{ secrets.SERVICE_IMAGE_PREFIX }}:latest .
         continue-on-error: false
       - name: Report failure if Docker build fails
         if: failure()
         run: ginger-connector update-pipeline stage failed
 
       - name: Push Docker image
-        run: docker push ${{ secrets.DOCKER_HUB_USERNAME }}/${{ secrets.SERVICE_IMAGE_PREFIX }}-api-stage:latest
+        run: docker push ${{ secrets.DOCKER_HUB_USERNAME }}/${{ secrets.SERVICE_IMAGE_PREFIX }}:latest
         continue-on-error: false
       - name: Report failure if Docker push fails
         if: failure()

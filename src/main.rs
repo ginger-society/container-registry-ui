@@ -10,8 +10,10 @@ use rocket_prometheus::PrometheusMetrics;
 mod extractors;
 mod registry;
 mod routes;
+mod auth;
+use routes::SERVICE_PREFIX;
 
-const SERVICE_PREFIX: &str = "registry-ui";
+
 
 #[tokio::main]
 async fn main() {
