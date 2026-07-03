@@ -41,7 +41,7 @@ async fn main() {
             }),
         )
         .mount(format!("/{}/metrics", SERVICE_PREFIX), prometheus)
-        .mount(format!("/{}", SERVICE_PREFIX), routes![routes::delete_tag, routes::repos_index, routes::repo_page]);
+        .mount(format!("/{}", SERVICE_PREFIX), routes![routes::delete_tag, routes::repos_index, routes::repo_page, auth::handle_auth, auth::logout]);
 
     server.launch().await.expect("Failed to launch Rocket");
 }
