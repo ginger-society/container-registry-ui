@@ -18,11 +18,14 @@ body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background:
 header { background: #000; color: #fff; display: flex; align-items: center; padding: 12px 20px; padding-left: 250px; }
 header img { height: 32px; margin-right: 10px; }
 .container { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+.breadcrumb { margin-bottom: 16px; font-size: 14px; opacity: .8; }
+.breadcrumb a { color: inherit; }
 .card { background: var(--card); border-radius: 4px; padding: 16px; margin-bottom: 16px;
   box-shadow: 0px 2px 1px -1px rgba(0,0,0,.2), 0px 1px 1px 0px rgba(0,0,0,.14), 0px 1px 3px 0px rgba(0,0,0,.12); }
 .card a { color: inherit; text-decoration: none; display: block; }
 .card a:hover .tag { text-decoration: underline; }
 .tag { font-weight: bold; font-size: 18px; }
+.tag .icon { opacity: .6; margin-right: 6px; }
 .meta { font-size: 14px; margin-top: 6px; opacity: .8; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #444; color: #fff; font-size: 12px; margin-left: 6px; }
 </style>
@@ -35,22 +38,29 @@ header img { height: 32px; margin-right: 10px; }
 </header>
 
 <div class="container">
-  <h1>Repositories</h1>
-  {% if repos.is_empty() %}
+  {% if let Some(p) = prefix %}
+    <div class="breadcrumb"><a href="/">Repositories</a> / {{ p }}</div>
+    <h1>{{ p }}</h1>
+  {% else %}
+    <h1>Repositories</h1>
+  {% endif %}
+
+  {% if namespaces.is_empty() && repos.is_empty() %}
     <p>No repositories found.</p>
   {% else %}
+    {% for ns in namespaces %}
+    <div class="card">
+      <a href="/{{ ns.path }}">
+        <div class="tag"><span class="icon">📁</span>{{ ns.name }}</div>
+      </a>
+    </div>
+    {% endfor %}
+
     {% for repo in repos %}
     <div class="card">
-      <a href="/registry-ui/{{ repo.name }}">
-        <div class="tag">{{ repo.name }}</div>
+      <a href="/{{ repo }}">
+        <div class="tag"><span class="icon">📦</span>{{ repo }}</div>
       </a>
-      <div class="meta">
-        {% if repo.tags.is_empty() %}
-          No tags
-        {% else %}
-          {% for t in repo.tags %}<span class="badge">{{ t }}</span>{% endfor %}
-        {% endif %}
-      </div>
     </div>
     {% endfor %}
   {% endif %}

@@ -11,9 +11,6 @@ mod extractors;
 mod registry;
 mod routes;
 mod auth;
-use routes::SERVICE_PREFIX;
-
-
 
 #[tokio::main]
 async fn main() {
@@ -26,7 +23,7 @@ async fn main() {
     let server = rocket::build()
         .attach(prometheus.clone())
         .mount(
-            format!("/{}/api", SERVICE_PREFIX),
+            "/api",
             openapi_get_routes![
                 routes::list_repos,
                 routes::get_repo,
@@ -34,14 +31,14 @@ async fn main() {
             ],
         )
         .mount(
-            format!("/{}/api-docs", SERVICE_PREFIX),
+            "/api-docs",
             make_swagger_ui(&SwaggerUIConfig {
-                url: format!("/{}/api/openapi.json", SERVICE_PREFIX),
+                url: "/api/openapi.json".to_string(),
                 ..Default::default()
             }),
         )
-        .mount(format!("/{}/metrics", SERVICE_PREFIX), prometheus)
-        .mount(format!("/{}", SERVICE_PREFIX), routes![routes::delete_tag, routes::repos_index, routes::repo_page, auth::handle_auth, auth::logout]);
+        .mount("/metrics", prometheus)
+        .mount("/", routes![routes::delete_tag, routes::repos_index, routes::repo_page, auth::handle_auth, auth::logout]);
 
     server.launch().await.expect("Failed to launch Rocket");
 }
