@@ -74,7 +74,7 @@ pub fn handle_auth(access_token: String, refresh_token: String, cookies: &Cookie
     let intended = cookies
         .get("intended_path")
         .map(|c| c.value().to_string())
-        .unwrap_or_else(|| format!("/{}/", crate::routes::SERVICE_PREFIX));
+        .unwrap_or_else(|| "/".to_string());
     cookies.remove(Cookie::from("intended_path"));
 
     Ok(Redirect::to(intended))
@@ -85,5 +85,5 @@ pub fn logout(cookies: &CookieJar<'_>) -> Redirect {
     cookies.remove(Cookie::from("access_token"));
     cookies.remove(Cookie::from("refresh_token"));
     cookies.remove(Cookie::from("intended_path"));
-    Redirect::to(format!("/{}/", crate::routes::SERVICE_PREFIX))
+    Redirect::to("/")
 }
